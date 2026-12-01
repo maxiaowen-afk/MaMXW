@@ -2410,16 +2410,42 @@ const HAN_SPRITES = [0, 1, 2, 3].map(() => ({cv:null, px:0}));
 const fx = $('skyfx'), fctx = fx.getContext('2d');
 document.body.insertBefore(fx, bd.nextSibling);
 let skyVisible = [], beastsVisible = [];
+/* depth of field: zooming in focuses on the story stars, so the far sky softens and dims a little; zooming out brings it back into focus */
+let depthKey = '';
+/* 星尘: a few hundred faint motes in 3-D around the atlas, in front of and behind the story stars.
+   They turn with the stars and stream past when you zoom (the camera moves forward), so the atlas sits inside the sky instead of on top of it. */
+const DUST = (() => { let x = 20261130; const r = () => (x = (x*1664525 + 1013904223) >>> 0)/4294967296; const a = [];
+  for (let i = 0; i < 420; i++){ const u = r()*2 - 1, t = r()*TAU, q = Math.sqrt(1 - u*u), R = 1.2 + Math.pow(r(), .7)*2.6; a.push({x:q*Math.cos(t)*R, y:u*R, z:q*Math.sin(t)*R, s:.5 + r()*.9, a:.24 + r()*.4, w:r() < .14}); }
+  return a; })();
+function drawDust(Z, ox, oy){
+  const D = 4.15/Math.pow(Z, .55), base = Math.min(W, H)*.38*Math.pow(Z, .45), cx = ox + W*.5, cy = oy + H*.52;
+  for (const m of DUST){
+    const x = m.x*ca - m.z*sa, z = m.x*sa + m.z*ca, v = m.y*cp - z*sp, depth = m.y*sp + z*cp, dist = D - depth;
+    if (dist < .42) continue;
+    const k = D/dist, px = cx + x*base*k, py = cy - v*base*k;
+    if (px < -8 || py < -8 || px > VW + 8 || py > VH + 8) continue;
+    const a = m.a*Math.min(1, (dist - .42)/.9)*Math.min(1, .35 + k*.45), r = m.s*Math.min(2.8, .5 + k*.42);
+    fctx.beginPath(); fctx.arc(px, py, r, 0, TAU); fctx.fillStyle = m.w ? `rgba(236,226,206,${a.toFixed(3)})` : `rgba(206,212,224,${a.toFixed(3)})`; fctx.fill();
+  }
+}
+function skyDepth(Z){
+  const zin = Math.max(0, Math.min(1.8, Z - 1)), zout = Math.max(0, 1 - Z);
+  const far = (zin*1.5).toFixed(2), near = (zin*.55).toFixed(2), dim = (1 - zin*.12 + zout*.06).toFixed(3);
+  const key = far + '|' + near + '|' + dim; if (key === depthKey) return; depthKey = key;
+  bd.style.filter = +far ? `blur(${far}px) brightness(${dim})` : `brightness(${dim})`;
+  fx.style.filter = +near ? `blur(${near}px)` : '';
+}
 function drawBackdrop(){
   const vw = skyView();
   const sr = $('sky').getBoundingClientRect(), ox = sr.left, oy = sr.top;
   const key = [W, H, VW, VH, ox.toFixed(1), oy.toFixed(1), vw.yaw.toFixed(4), vw.pitch.toFixed(4), cam.zoom.toFixed(4)].join('|');
   if (key === bdKey) return; bdKey = key;
-  const Z = cam.zoom, mob = W < 600, S = (mob ? W*.95 : Math.max(W, H)*.62)*Z, cx = ox + W*.5, cy = oy + H*.52;
+  const Z = cam.zoom, mob = W < 600, S0 = mob ? W*.95 : Math.max(W, H)*.62, S = S0*Math.pow(Z, .7), SA = S0*Math.pow(Z, .85), cx = ox + W*.5, cy = oy + H*.52;
   const fade = d => Math.max(0, Math.min(1, (d - .02)/.3));
   bctx.setTransform(DPR, 0, 0, DPR, 0, 0); bctx.clearRect(0, 0, VW, VH);
   fctx.setTransform(DPR, 0, 0, DPR, 0, 0); fctx.clearRect(0, 0, VW, VH);
-  const SM = Math.max(VW, VH)*.95*(Z >= 1 ? Z : Math.sqrt(Z));  /* zoom the whole sky with the atlas; never shrink the Milky Way disc inside the screen */
+  const SM = Math.max(VW, VH)*.95*Math.pow(Z, .35);  /* depth layers: Milky Way far (^.35), 四象 mid (^.7), 二十八宿 lines near (^.85), story stars nearest (^1) */
+  skyDepth(Z);
   for (const m of MILKY){
     const q = bproj(m.p, vw, SM, cx, cy); if (q.d < .05) continue;
     const r = m.s*SM, a = m.a*Math.min(1, q.d*1.6);
@@ -2446,21 +2472,22 @@ function drawBackdrop(){
     bctx.restore();
   });
   ASTERISMS.forEach((ast, k) => { const q = bproj(ast.c, vw, S, cx, cy); if (q.d > .2 && q.x > 0 && q.x < VW && q.y > 0 && q.y < VH) beastsVisible.push(ast.name); });
+  drawDust(Z, ox, oy);
   /* ---- overlay: group names, asterisms, mansion names ---- */
   GUARD_CENTRES.forEach((c, gi) => {
-    const lq = bproj(GROUP_LABELS[gi], vw, S, cx, cy);
+    const lq = bproj(GROUP_LABELS[gi], vw, SA, cx, cy);
     if (lq.d > .05){ fctx.font = '400 12px "PingFang SC","Noto Sans SC",system-ui,sans-serif'; fctx.textAlign = 'center'; fctx.fillStyle = `rgba(${mixWhite(XIU_COLORS[gi], .35)},${(.6*fade(lq.d)).toFixed(3)})`; fctx.fillText(groupLabel(XIU_GROUPS[gi]), lq.x, lq.y); }
   });
   fctx.lineCap = 'round'; fctx.font = '300 11px "PingFang SC","Noto Sans SC",system-ui,sans-serif'; fctx.textAlign = 'center';
   ASTERISMS.forEach((ast, k) => {
-    const qs = ast.stars.map(s => bproj(s.v, vw, S, cx, cy));
+    const qs = ast.stars.map(s => bproj(s.v, vw, SA, cx, cy));
     const dmin = Math.min(...qs.map(q => q.d)); if (dmin < .03) return;
     const f = fade(dmin), rgb = XIU_COLORS[ast.group];
     fctx.lineWidth = .8; fctx.strokeStyle = `rgba(${mixWhite(rgb, .45)},${(.34*f).toFixed(3)})`; fctx.beginPath();
     for (const [a, b] of ast.edges){ fctx.moveTo(qs[a].x, qs[a].y); fctx.lineTo(qs[b].x, qs[b].y); }
     fctx.stroke();
     ast.stars.forEach((s, i) => bdGlyph(qs[i].x, qs[i].y, 1.4 + s.m*1.8, rgb, (.5 + s.m*.3)*f));
-    const lq = bproj(ast.label, vw, S, cx, cy);
+    const lq = bproj(ast.label, vw, SA, cx, cy);
     fctx.font = '400 11.5px "PingFang SC","Noto Sans SC",system-ui,sans-serif'; fctx.fillStyle = `rgba(${mixWhite(rgb, .55)},${(.8*f).toFixed(3)})`; fctx.fillText(xiuLabel(ast.name), lq.x, lq.y + 4);
   });
 }
