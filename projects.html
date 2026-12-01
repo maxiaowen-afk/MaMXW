@@ -100,6 +100,7 @@
         <button id="btn-2d" onclick="updateGallery('2d')" class="project-btn">PROJECT 01: 2D ASSIGNMENT</button>
         <button id="btn-3d" onclick="updateGallery('3d')" class="project-btn">PROJECT 02: 3D ASSIGNMENT</button>
         <button id="btn-4d" onclick="updateGallery('4d')" class="project-btn">PROJECT 03: 4D ASSIGNMENT</button>
+        <button id="btn-app" onclick="updateGallery('app')" class="project-btn">PROJECT 04: LUNAR ATLAS APP</button>
     </div>
 
     <div id="gallery-container" class="gallery-space">
@@ -109,6 +110,8 @@
           <img id="screen-2d" class="display-screen" src="assets/draft 1.png" alt="Project 1 Portfolio">
 
           <model-viewer id="screen-3d" class="display-screen" src="assets/bigger%20minion.glb" auto-rotate camera-controls style="background: #111;"></model-viewer>
+
+          <iframe id="screen-app" class="display-screen" title="Lunar Atlas app preview" data-src="lunar-atlas/" loading="lazy" allow="camera; clipboard-write"></iframe>
 
           <iframe id="screen-4d" class="display-screen" src="https://www.youtube.com/embed/qi4xw-SO-dU?enablejsapi=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
@@ -137,6 +140,21 @@
               <strong>The Goal:</strong> To translate a 2D pop-culture icon into a structured 3D environment, focusing on the tension between its simple "pill" shape and complex mechanical accessories.</p>
               <p style="color: #e62070; font-size: 0.85rem; margin-top: 15px; font-weight: 700; opacity: 0.9;">
                 💡 Tip: You can click and drag the 3D model above to inspect it from different angles.
+              </p>
+            </div>
+          </div>
+
+          <div id="text-app" class="display-screen">
+            <div class="process-title">LUNAR ATLAS · 星藏 — A PHONE APP</div>
+            <div class="process-item">
+              <h4 style="color: white; margin: 0 0 10px 0;">One memory, one star.</h4>
+              <p>Lunar Atlas turns each photo into a star on a rotating celestial sphere, placed by its lunar date. In the sky behind, the Four Symbols (四象) appear as glowing Han-tile silhouettes with cloud scrolls, and the 28 Lunar Mansions (二十八宿) are drawn as star lines that turn with the atlas. It switches between English and 中文, and every memory stays private on your own device.</p>
+              <p style="margin-top: 15px;"><strong>Use it as an app:</strong> open it on your phone, then tap Share → “Add to Home Screen” (iPhone, Safari) or “Install app” (Android, Chrome). It opens full screen and works offline.</p>
+              <p style="margin-top: 15px; font-size: 0.9rem;">
+                👉 <a href="lunar-atlas/" target="_blank" rel="noopener" style="color: #e62070; text-decoration: underline; font-weight: 700;">Open Lunar Atlas full screen</a>
+              </p>
+              <p style="color: #e62070; font-size: 0.85rem; margin-top: 15px; font-weight: 700; opacity: 0.9;">
+                💡 Tip: drag the sky above to rotate it, and try the Demo Atlas for 12 sample memories.
               </p>
             </div>
           </div>
@@ -178,7 +196,9 @@
         const buttons = document.querySelectorAll('.project-btn');
         buttons.forEach(b => b.classList.remove('active-btn'));
 
-        document.getElementById('screen-' + type).style.display = 'block';
+        const screen = document.getElementById('screen-' + type);
+        if (screen.dataset.src && !screen.getAttribute('src')) screen.setAttribute('src', screen.dataset.src);
+        screen.style.display = 'block';
         document.getElementById('text-' + type).style.display = 'block';
 
         document.getElementById('btn-' + type).classList.add('active-btn');
@@ -186,7 +206,7 @@
 
     // 默认初始载入 Project 01
     window.onload = function() {
-      updateGallery('2d');
+      updateGallery(location.hash === '#lunar-atlas' ? 'app' : '2d');
     };
   </script>
 </body>
