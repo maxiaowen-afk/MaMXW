@@ -1,5 +1,5 @@
 /* Lunar Atlas · offline service worker. Memories stay in IndexedDB; this only caches the app itself. */
-const VERSION = 'lunar-atlas-v18-3';
+const VERSION = 'lunar-atlas-v18-4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
   ...['alley', 'boat', 'clouds', 'dusk', 'lake', 'lantern', 'mist', 'moon', 'path', 'rain', 'snow', 'window'].map(k => `./assets/demo/${k}.jpg`)];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
