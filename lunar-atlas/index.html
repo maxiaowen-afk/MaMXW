@@ -2413,13 +2413,13 @@ let skyVisible = [], beastsVisible = [];
 function drawBackdrop(){
   const vw = skyView();
   const sr = $('sky').getBoundingClientRect(), ox = sr.left, oy = sr.top;
-  const key = [W, H, VW, VH, ox.toFixed(1), oy.toFixed(1), vw.yaw.toFixed(4), vw.pitch.toFixed(4)].join('|');
+  const key = [W, H, VW, VH, ox.toFixed(1), oy.toFixed(1), vw.yaw.toFixed(4), vw.pitch.toFixed(4), cam.zoom.toFixed(4)].join('|');
   if (key === bdKey) return; bdKey = key;
-  const mob = W < 600, S = mob ? W*.95 : Math.max(W, H)*.62, cx = ox + W*.5, cy = oy + H*.52;
+  const Z = cam.zoom, mob = W < 600, S = (mob ? W*.95 : Math.max(W, H)*.62)*Z, cx = ox + W*.5, cy = oy + H*.52;
   const fade = d => Math.max(0, Math.min(1, (d - .02)/.3));
   bctx.setTransform(DPR, 0, 0, DPR, 0, 0); bctx.clearRect(0, 0, VW, VH);
   fctx.setTransform(DPR, 0, 0, DPR, 0, 0); fctx.clearRect(0, 0, VW, VH);
-  const SM = Math.max(VW, VH)*.95;
+  const SM = Math.max(VW, VH)*.95*(Z >= 1 ? Z : Math.sqrt(Z));  /* zoom the whole sky with the atlas; never shrink the Milky Way disc inside the screen */
   for (const m of MILKY){
     const q = bproj(m.p, vw, SM, cx, cy); if (q.d < .05) continue;
     const r = m.s*SM, a = m.a*Math.min(1, q.d*1.6);
@@ -2436,7 +2436,7 @@ function drawBackdrop(){
     if (q.d > .2 && q.x > -S*.3 && q.x < VW + S*.3 && q.x > ox - S*.3 && q.x < ox + W + S*.3) skyVisible.push(XIU_GROUPS[gi]);
     const t = tangentAt(c, 0, 0), q1 = bproj({x:c.x + t.e1.x*eps, y:c.y + t.e1.y*eps, z:c.z + t.e1.z*eps}, vw, S, cx, cy), q2 = bproj({x:c.x + t.e2.x*eps, y:c.y + t.e2.y*eps, z:c.z + t.e2.z*eps}, vw, S, cx, cy);
     const E1 = [(q1.x - q.x)/eps, (q1.y - q.y)/eps], E2 = [(q2.x - q.x)/eps, (q2.y - q.y)/eps];
-    const gd = HAN_SPRITES[gi], px = Math.max(96, Math.min(1500, Math.round(HAN_ANG*S*DPR/64)*64));
+    const gd = HAN_SPRITES[gi], px = Math.max(96, Math.min(1536, Math.round(96*Math.pow(2, Math.ceil(2*Math.log2(Math.max(1, HAN_ANG*S*DPR/96)))/2)/16)*16));  /* √2 size buckets: no re-render on every zoom frame */
     if (!gd.cv || gd.px !== px){ gd.cv = HAN.render(HAN.keys[gi], px, HAN_RGB[gi], HAN_RGB[gi].map(v => Math.round(v + (255 - v)*.5))); gd.px = px; }
     const k = HAN_ANG/px;
     bctx.save();
