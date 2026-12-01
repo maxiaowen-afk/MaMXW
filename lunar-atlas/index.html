@@ -2381,18 +2381,20 @@ const ASTERISMS = XIU.map(([name, pts, edges], i) => {
 });
 const GROUP_LABELS = GUARD_CENTRES.map(c => tangentAt(c, 0, -.33).v);
 const MILKY = (() => { const r = randomFrom(7171), out = []; for (let i = 0; i < 64; i++){ const lon = i*TAU/64 + (r() - .5)*.06; out.push({p:sphereBand(lon, (r() - .5)*.14, 1.15), s:.10 + r()*.12, a:.05 + r()*.07}); } return out; })();
-const SPECKS = (() => { const r = randomFrom(9090), out = []; for (let i = 0; i < 300; i++){ const y = r()*2 - 1, t = r()*TAU, q = Math.sqrt(1 - y*y); out.push({p:{x:Math.cos(t)*q, y, z:Math.sin(t)*q}, s:.4 + r()*.55, a:.2 + r()*.3}); } return out; })();
+const SPECKS = (() => { const r = randomFrom(9090), out = []; for (let i = 0; i < 640; i++){ const y = r()*2 - 1, t = r()*TAU, q = Math.sqrt(1 - y*y); out.push({p:{x:Math.cos(t)*q, y, z:Math.sin(t)*q}, s:.4 + r()*.55, a:.2 + r()*.3}); } return out; })();
 const bgOff = {yaw:0, pitch:0};
 function skyView(){ return {yaw:cam.yaw + bgOff.yaw, pitch:cam.pitch + bgOff.pitch}; }
 function anchorSky(){
   const s = selected(), g = s ? Math.max(0, XIU_GROUPS.findIndex(n => n.endsWith(s.lunar.sector.name))) : 3;
   const c = GUARD_CENTRES[g];
-  bgOff.yaw = Math.atan2(c.x, c.z) - cam.yaw; bgOff.pitch = 0 - cam.pitch; bdKey = '';
+  bgOff.yaw = Math.atan2(c.x, c.z) - target.yaw; bgOff.pitch = 0 - target.pitch; bdKey = '';  /* aim at where the camera is heading, so the guardian ends up straight ahead */
 }
 function bproj(v, vw, S, cx, cy){
+  /* first-person sky: every direction is infinitely far away. Stereographic lens (shapes stay true toward the edges); S is the focal length in px. */
   const c = Math.cos(vw.yaw), s2 = Math.sin(vw.yaw), cP = Math.cos(vw.pitch), sP = Math.sin(vw.pitch);
-  const x = v.x*c - v.z*s2, z = v.x*s2 + v.z*c, vv = v.y*cP - z*sP, d = v.y*sP + z*cP;
-  return {x:cx + x*S, y:cy - vv*S, d};
+  const x = v.x*c - v.z*s2, z = v.x*s2 + v.z*c, vv = v.y*cP - z*sP, d0 = v.y*sP + z*cP, L = Math.hypot(x, vv, d0) || 1, d = d0/L;
+  if (d < .06) return {x:-1e5, y:-1e5, d};
+  const k = 2*S/(L + d0); return {x:cx + x*k, y:cy - vv*k, d};
 }
 function bdGlyph(x, y, r, rgb, a){
   const hx = x + r*.7, hy = y + r*.5, g = fctx.createRadialGradient(hx, hy, 0, hx, hy, r*4.6);
@@ -2405,7 +2407,7 @@ function bdGlyph(x, y, r, rgb, a){
 }
 /* ---------- v15 · 四象 Han-tile silhouettes on the sky; 二十八宿 as star lines and names on an overlay ---------- */
 const HAN_RGB = [[79, 194, 143], [160, 112, 224], [215, 220, 228], [226, 84, 63]];
-const HAN_ANG = .66;  /* pushed farther back: smaller on the sky */   /* angular size of each 四象 silhouette on the sky (radians) */
+const HAN_ANG = .4;  /* pushed farther back: smaller on the sky */   /* angular size of each 四象 silhouette on the sky (radians) */
 const HAN_SPRITES = [0, 1, 2, 3].map(() => ({cv:null, px:0}));
 const fx = $('skyfx'), fctx = fx.getContext('2d');
 document.body.insertBefore(fx, bd.nextSibling);
@@ -2441,25 +2443,25 @@ function drawBackdrop(){
   const sr = $('sky').getBoundingClientRect(), ox = sr.left, oy = sr.top;
   const key = [W, H, VW, VH, ox.toFixed(1), oy.toFixed(1), vw.yaw.toFixed(4), vw.pitch.toFixed(4), cam.zoom.toFixed(4)].join('|');
   if (key === bdKey) return; bdKey = key;
-  const Z = cam.zoom, mob = W < 600, S0 = mob ? W*.95 : Math.max(W, H)*.62, S = S0*Math.pow(Z, .5), SA = S0*Math.pow(Z, .6), cx = ox + W*.5, cy = oy + H*.52;
-  const fade = d => Math.max(0, Math.min(1, (d - .02)/.3));
+  const Z = cam.zoom, mob = W < 600, S0 = Math.max(VW, VH)*(mob ? .62 : .56), S = S0*Math.pow(Z, .05), SA = S0*Math.pow(Z, .07), cx = ox + W*.5, cy = oy + H*.52;
+  const fade = d => Math.max(0, Math.min(1, (d - .2)/.3));  /* soften toward the edge of view */
   bctx.setTransform(DPR, 0, 0, DPR, 0, 0); bctx.clearRect(0, 0, VW, VH);
   fctx.setTransform(DPR, 0, 0, DPR, 0, 0); fctx.clearRect(0, 0, VW, VH);
-  const SM = Math.max(VW, VH)*.95*Math.pow(Z, .35);  /* depth layers: Milky Way far (^.35), 四象 mid (^.7), 二十八宿 lines near (^.85), story stars nearest (^1) */
+  const SM = S0*Math.pow(Z, .03);  /* depth layers: Milky Way far (^.35), 四象 mid (^.7), 二十八宿 lines near (^.85), story stars nearest (^1) */
   skyDepth(Z);
   for (const m of MILKY){
-    const q = bproj(m.p, vw, SM, cx, cy); if (q.d < .05) continue;
-    const r = m.s*SM, a = m.a*Math.min(1, q.d*1.6);
+    const q = bproj(m.p, vw, SM, cx, cy); if (q.d < .2) continue;
+    const r = m.s*SM*1.5/q.d, a = m.a*Math.min(1, q.d*1.6);
     const g = bctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
     g.addColorStop(0, `rgba(150,154,164,${(a*.8).toFixed(3)})`); g.addColorStop(.55, `rgba(120,124,134,${(a*.36).toFixed(3)})`); g.addColorStop(1, 'rgba(100,104,112,0)');
     bctx.fillStyle = g; bctx.fillRect(q.x - r, q.y - r, r*2, r*2);
   }
-  for (const sp of SPECKS){ const q = bproj(sp.p, vw, SM, cx, cy); if (q.d < .05 || q.x < -2 || q.y < -2 || q.x > VW + 2 || q.y > VH + 2) continue; bctx.beginPath(); bctx.arc(q.x, q.y, sp.s, 0, TAU); bctx.fillStyle = `rgba(214,218,226,${(sp.a*Math.min(1, q.d*1.5)).toFixed(3)})`; bctx.fill(); }
+  for (const sp of SPECKS){ const q = bproj(sp.p, vw, SM, cx, cy); if (q.d < .15 || q.x < -2 || q.y < -2 || q.x > VW + 2 || q.y > VH + 2) continue; bctx.beginPath(); bctx.arc(q.x, q.y, sp.s, 0, TAU); bctx.fillStyle = `rgba(214,218,226,${(sp.a*Math.min(1, q.d*1.5)).toFixed(3)})`; bctx.fill(); }
     /* ---- 四象: Han-tile silhouettes laid on the sphere (affine from the projected tangent frame) ---- */
   skyVisible = []; beastsVisible = [];
   const eps = .01;
   GUARD_CENTRES.forEach((c, gi) => {
-    const q = bproj(c, vw, S, cx, cy); if (q.d <= .02) return;
+    const q = bproj(c, vw, S, cx, cy); if (q.d <= .22) return;
     if (q.d > .2 && q.x > -S*.3 && q.x < VW + S*.3 && q.x > ox - S*.3 && q.x < ox + W + S*.3) skyVisible.push(XIU_GROUPS[gi]);
     const t = tangentAt(c, 0, 0), q1 = bproj({x:c.x + t.e1.x*eps, y:c.y + t.e1.y*eps, z:c.z + t.e1.z*eps}, vw, S, cx, cy), q2 = bproj({x:c.x + t.e2.x*eps, y:c.y + t.e2.y*eps, z:c.z + t.e2.z*eps}, vw, S, cx, cy);
     const E1 = [(q1.x - q.x)/eps, (q1.y - q.y)/eps], E2 = [(q2.x - q.x)/eps, (q2.y - q.y)/eps];
@@ -2477,13 +2479,13 @@ function drawBackdrop(){
   /* ---- overlay: group names, asterisms, mansion names ---- */
   GUARD_CENTRES.forEach((c, gi) => {
     const lq = bproj(GROUP_LABELS[gi], vw, SA, cx, cy);
-    if (lq.d > .05){ fctx.font = '400 12px "PingFang SC","Noto Sans SC",system-ui,sans-serif'; fctx.textAlign = 'center'; fctx.fillStyle = `rgba(${mixWhite(XIU_COLORS[gi], .35)},${(.6*fade(lq.d)).toFixed(3)})`; fctx.fillText(groupLabel(XIU_GROUPS[gi]), lq.x, lq.y); }
+    if (lq.d > .2){ fctx.font = '400 12px "PingFang SC","Noto Sans SC",system-ui,sans-serif'; fctx.textAlign = 'center'; fctx.fillStyle = `rgba(${mixWhite(XIU_COLORS[gi], .35)},${(.6*fade(lq.d)).toFixed(3)})`; fctx.fillText(groupLabel(XIU_GROUPS[gi]), lq.x, lq.y); }
   });
   fctx.lineCap = 'round'; fctx.font = '300 11px "PingFang SC","Noto Sans SC",system-ui,sans-serif'; fctx.textAlign = 'center';
   ASTERISMS.forEach((ast, k) => {
     const cq = bproj(ast.c, vw, SA, cx, cy), far = q => ({x:cq.x + (q.x - cq.x)*XIU_FAR, y:cq.y + (q.y - cq.y)*XIU_FAR, d:q.d});
     const qs = ast.stars.map(s => far(bproj(s.v, vw, SA, cx, cy)));
-    const dmin = Math.min(...qs.map(q => q.d)); if (dmin < .03) return;
+    const dmin = Math.min(...qs.map(q => q.d)); if (dmin < .2) return;
     const f = fade(dmin), rgb = XIU_COLORS[ast.group];
     fctx.lineWidth = .8; fctx.strokeStyle = `rgba(${mixWhite(rgb, .45)},${(.3*f).toFixed(3)})`; fctx.beginPath();
     for (const [a, b] of ast.edges){ fctx.moveTo(qs[a].x, qs[a].y); fctx.lineTo(qs[b].x, qs[b].y); }
@@ -2563,7 +2565,7 @@ function setMode(mode, {keepSelection = false} = {}){
     const want = byId(mode === 'demo' ? ui.selDemo : ui.selMine);
     const s = want && !!want.demo === (mode === 'demo') ? want : sorted(allItems())[0] || null;
     selectedId = s?.id || null; ui.selectedId = selectedId;
-    if (s) focusStar(s);
+    if (s){ focusStar(s); anchorSky(); }   /* new atlas: its first star's guardian straight ahead */
   }
   saveUI(); renderAll();
   if (motionOK()){ canvas.getAnimations().forEach(a => a.cancel()); canvas.animate([{opacity:.15, filter:'blur(6px)'},{opacity:1, filter:'blur(0)'}], {duration:420, easing:'cubic-bezier(.2,.8,.2,1)'}); }
